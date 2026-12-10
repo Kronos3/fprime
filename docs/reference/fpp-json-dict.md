@@ -15,9 +15,12 @@ This document describes the format of FPP JSON dictionaries.
     - [String Type Descriptors](#string-type-descriptors)
         - [String Types](#string-types)
     - [Qualified Identifier Type Descriptors](#qualified-identifier-type-descriptors)
+    - [Range Type Descriptors](#range-type-descriptors)
+        - [Range Bound Descriptors](#range-bound-descriptors)
 - [Constants](#constants)
 - [Type Definitions](#type-definitions)
     - [Array Type Definition](#array-type-definition)
+    - [Vector Type Definition](#vector-type-definition)
     - [Enumeration Type Definition](#enumeration-type-definition)
         - [Enumerated Constant Descriptors](#enumerated-constant-descriptors)
     - [Struct Type Definition](#struct-type-definition)
@@ -30,6 +33,7 @@ This document describes the format of FPP JSON dictionaries.
     - [Boolean Values](#boolean-values)
     - [String Values](#string-values)
     - [Array Values](#array-values)
+    - [Vector Values](#vector-values)
     - [Constant Values](#constant-values)
     - [Enumeration Values](#enumeration-values)
     - [Struct Values](#struct-values)
@@ -178,6 +182,67 @@ Example JSON of qualified name
 }
 ```
 
+### Range Type Descriptors
+
+A _Range Type Descriptor_ describes an FPP range type: the values of a primitive numeric base type that lie within a range.
+
+| Field | Description | Options | Required |
+| ----- | ----------- | ------- | -------- |
+| `name` | **String** representing the FPP type name | **String** | true |
+| `kind` | **String** representing the kind of type | `range` | true |
+| `baseType` | The base type of the range | [Primitive Integer Type Descriptor](#primitive-integer-type-descriptors) or [Floating-Point Type Descriptor](#floating-point-type-descriptors) | true |
+| `lowerBound` | The lower bound of the range | [Range Bound Descriptor](#range-bound-descriptors) | false |
+| `upperBound` | The upper bound of the range | [Range Bound Descriptor](#range-bound-descriptors) | false |
+
+If `lowerBound` is absent, then the range has no lower bound (written `--` in FPP).
+If `upperBound` is absent, then the range has no upper bound.
+
+#### Range Bound Descriptors
+
+| Field | Description | Options | Required |
+| ----- | ----------- | ------- | -------- |
+| `value` | The value of the bound | [Primitive Integer Value](#primitive-integer-values) or [Floating-Point Value](#floating-point-values) | true |
+| `inclusive` | **Boolean** indicating whether the bound value is in the range | **Boolean** | true |
+
+Example: Type Descriptor for `U8 in [0, 10)`
+```json
+{
+    "name": "U8 in [0, 10)",
+    "kind": "range",
+    "baseType": {
+        "name": "U8",
+        "kind": "integer",
+        "size": 8,
+        "signed": false
+    },
+    "lowerBound": {
+        "value": 0,
+        "inclusive": true
+    },
+    "upperBound": {
+        "value": 10,
+        "inclusive": false
+    }
+}
+```
+
+Example: Type Descriptor for `F32 in (--, 10.5]`
+```json
+{
+    "name": "F32 in (--, 10.5]",
+    "kind": "range",
+    "baseType": {
+        "name": "F32",
+        "kind": "float",
+        "size": 32
+    },
+    "upperBound": {
+        "value": 10.5,
+        "inclusive": true
+    }
+}
+```
+
 ## Constants
 
 | Field | Description | Options | Required | 
@@ -250,6 +315,71 @@ module M1 {
     "default": [0, 0, 0],
     "annotation": "My array named A"
 }
+```
+
+### Vector Type Definition
+
+| Field | Description | Options | Required |
+| ----- | ----------- | ------- | -------- |
+| `kind` | The kind of type | `vector` | true |
+| `qualifiedName` | Fully qualified name of element in FPP model | Period-separated **String** | true |
+| `maxSize` | Maximum number of elements in the vector | **Number** | true |
+| `elementType` | The type of the vector's elements | **[Type Descriptor](#type-descriptors)** | true |
+| `lengthRepresentationType` | The type used to serialize the length of the vector | **[Type Descriptor](#type-descriptors)** | true |
+| `default` | Default vector value | **[Vector Value](#vector-values)** | true |
+| `format` | Format specifier applied to each element | **String** | false |
+| `annotation` | User-defined annotation | **String** | false |
+
+If the FPP vector definition does not specify a length representation type, then `lengthRepresentationType` is the framework type `FwSizeStoreType`.
+
+Example FPP model with JSON representation:
+```
+module M1 {
+    @ My vector named V
+    vector V = [] U8 size 3 default [1, 2]
+    @ Vector with length representation type U16
+    vector W = [] F32 size 4: U16
+}
+```
+
+```json
+[
+  {
+    "kind": "vector",
+    "qualifiedName": "M1.V",
+    "maxSize": 3,
+    "elementType": {
+      "name": "U8",
+      "kind": "integer",
+      "signed": false,
+      "size": 8
+    },
+    "lengthRepresentationType": {
+      "name": "FwSizeStoreType",
+      "kind": "qualifiedIdentifier"
+    },
+    "default": [1, 2],
+    "annotation": "My vector named V"
+  },
+  {
+    "kind": "vector",
+    "qualifiedName": "M1.W",
+    "maxSize": 4,
+    "elementType": {
+      "name": "F32",
+      "kind": "float",
+      "size": 32
+    },
+    "lengthRepresentationType": {
+      "name": "U16",
+      "kind": "integer",
+      "signed": false,
+      "size": 16
+    },
+    "default": [],
+    "annotation": "Vector with length representation type U16"
+  }
+]
 ```
 
 
@@ -496,6 +626,21 @@ Example JSON of type string with a value of "Hello World!"
 Example JSON of an array of type U32 consisting of 10 elements
 ```json
 [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+```
+
+### Vector Values
+
+**Array** of elements with type corresponding to the element type specified in the [Vector Type Definition](#vector-type-definition).
+The number of elements is at least zero and at most the `maxSize` specified in the [Vector Type Definition](#vector-type-definition).
+
+Example JSON of a vector of type U32 consisting of 3 elements
+```json
+[0, 1, 2]
+```
+
+Example JSON of an empty vector
+```json
+[]
 ```
 
 ### Constant Values
